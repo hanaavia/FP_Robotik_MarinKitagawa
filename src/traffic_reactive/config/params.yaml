@@ -1,0 +1,52 @@
+# Semua parameter tuning di satu tempat (tidak perlu edit kode).
+# Catatan: parameter bertipe double HARUS ditulis dengan titik desimal (mis. 6.0, bukan 6).
+
+perception_node:
+  ros__parameters:
+    image_topic: /camera/image_raw
+    process_width: 320
+    process_every_n: 1
+    # HSV OpenCV: [h_lo, s_lo, v_lo, h_hi, s_hi, v_hi] (merah = 2 rentang)
+    red_hsv: [0, 120, 120, 10, 255, 255, 170, 120, 120, 180, 255, 255]
+    green_hsv: [45, 120, 100, 85, 255, 255]
+    yellow_hsv: [20, 120, 120, 35, 255, 255]
+    white_s_max: 40
+    white_v_min: 220
+    min_blob_area: 40.0
+    light_active_area: 350.0     # ~2.2 m dari lampu -> robot berhenti
+    arrow_active_area: 1200.0    # ~1.5 m dari papan panah
+    arrow_margin: 0.08
+    debounce_frames: 3
+    publish_debug: true
+
+behavior_node:
+  ros__parameters:
+    control_rate: 20.0
+    perception_timeout: 1.0
+    emergency_timeout: 1.0
+    drive_speed: 0.22
+    slow_speed: 0.10
+    turn_speed: 0.6
+    turn_min_speed: 0.12
+    turn_kp: 2.0
+    turn_tolerance: 0.03
+    heading_kp: 1.5
+    max_heading_correction: 0.4
+    approach_distance: 0.45      # maju lagi sejauh ini setelah lihat panah, baru belok
+    arrow_cooldown: 6.0
+
+safety_node:
+  ros__parameters:
+    front_angle_deg: 20.0
+    stop_distance: 0.35
+    clear_distance: 0.50
+
+traffic_light_controller:
+  ros__parameters:
+    lamp_xyz: [0.0, 3.925, 0.65]
+    sequence: [RED, GREEN, YELLOW]
+    durations: [12.0, 10.0, 3.0]
+    initial_hold: 25.0
+    arrow_direction: left        # ditimpa oleh argumen launch `arrow:=`
+    arrow_xyz: [0.0, 8.94, 0.30]
+    spawn_arrow: true
