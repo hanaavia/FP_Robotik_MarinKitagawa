@@ -228,11 +228,11 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 | Anggota | Bagian |
 |---|---|
 | Acquirel Kriswanto | Kerangka package (`package.xml`, `setup.py`, `setup.cfg`) + `launch/traffic_world.launch.py` |
-| Nabila Shafa Rahayu | World Gazebo `worlds/traffic_t_junction.world`, screenshot `docs/`, video demo (≤3 menit) |
+| Nabila Shafa Rahayu | World Gazebo `worlds/traffic_t_junction.world`, screenshot `docs/` |
 | Via Hana Nurma Putri | Robot `models/marin_bot/model.sdf` + `traffic_light_controller.py` + `scene_models.py` |
 | Reza Afzaal Faizullah Taqy | `vision.py` + `perception_node.py` + `test/test_vision.py` (tuning HSV) |
 | Afsal Murtaza | `behavior_logic.py` + `behavior_node.py` + `safety_node.py` + `test/test_behavior.py` |
-| Adriel Mahira Dharma | `config/params.yaml`, README, slide (≤10 slide) |
+| Adriel Mahira Dharma | `config/params.yaml`, README, screenshot `docs/`, video demo (≤3 menit), slide (≤10 slide) |
 - Pastikan `colcon build` sukses sebelum push.
 - Jangan pernah `git push --force`. Kalau konflik, hubungi pemilik file.
 - Folder `build/`, `install/`, `log/` tidak di-commit (sudah ada di `.gitignore`).
