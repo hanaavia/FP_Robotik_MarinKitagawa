@@ -6,7 +6,7 @@ package_name = 'traffic_reactive'
 
 setup(
     name=package_name,
-    version='1.0.0',
+    version='2.0.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
@@ -20,7 +20,7 @@ setup(
     zip_safe=True,
     maintainer='Kelompok Marin Kitagawa',
     maintainer_email='marinkitagawa@example.com',
-    description='Robot reaktif lampu lalu lintas & panah arah di Gazebo',
+    description='Robot reaktif lampu lalu lintas & panah arah di Gazebo Harmonic (ROS 2 Jazzy)',
     license='MIT',
     tests_require=['pytest'],
     entry_points={

@@ -13,7 +13,7 @@ perception_node:
     white_s_max: 40
     white_v_min: 220
     min_blob_area: 40.0
-    light_active_area: 350.0     # ~2.2 m dari lampu -> robot berhenti
+    light_active_area: 420.0     # ~2.4 m dari lampu (render ogre2) -> depan robot tepat sebelum garis stop
     arrow_active_area: 1200.0    # ~1.5 m dari papan panah
     arrow_margin: 0.08
     debounce_frames: 3

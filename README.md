@@ -1,10 +1,10 @@
 # FP Robotik — Marin Kitagawa 
 
-Robot diferensial (**marin_bot**) di Gazebo yang **bereaksi terhadap lampu lalu lintas dan panah arah**:
+Robot diferensial (**marin_bot**) di Gazebo Harmonic yang **bereaksi terhadap lampu lalu lintas dan panah arah**:
 
 > jalan maju → lihat lampu **merah**: berhenti → **hijau**: lanjut → lihat **panah** di persimpangan T: belok sesuai arah panah → lanjut, dan **rem darurat** otomatis jika ada halangan di depan (LiDAR).
 
-Package: `traffic_reactive` (ament_python) · Target: **ROS 2 Humble + Gazebo Classic 11** (Ubuntu 22.04)
+Package: `traffic_reactive` (ament_python) · Target: **ROS 2 Jazzy + Gazebo Harmonic** (Ubuntu 24.04, juga jalan di WSL2)
 
 ---
 
@@ -22,18 +22,21 @@ Package: `traffic_reactive` (ament_python) · Target: **ROS 2 Humble + Gazebo Cl
 
 ## 1. Dependensi
 
-Ubuntu 22.04 + ROS 2 Humble sudah terpasang ([panduan resmi](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html)). Lalu:
+Ubuntu 24.04 + ROS 2 Jazzy sudah terpasang ([panduan resmi](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)). Lalu:
 
 ```bash
 sudo apt update
-sudo apt install -y ros-humble-gazebo-ros-pkgs ros-humble-rqt-image-view \
+sudo apt install -y ros-jazzy-ros-gz ros-jazzy-rqt-image-view \
                     python3-opencv python3-numpy python3-colcon-common-extensions python3-rosdep
 ```
+
+`ros-jazzy-ros-gz` sudah membawa Gazebo Harmonic (`gz sim`), `ros_gz_bridge`, dan binding Python
+`gz.transport13` yang dipakai `traffic_light_controller`. Tidak perlu memasang Gazebo terpisah.
 
 ## 2. Build
 
 ```bash
-source /opt/ros/humble/setup.bash
+source /opt/ros/jazzy/setup.bash
 git clone https://github.com/hanaavia/FP_Robotik_MarinKitagawa.git ~/fp_ws
 cd ~/fp_ws
 rosdep install --from-paths src --ignore-src -y   # sekali saja (opsional bila apt di atas sudah)
@@ -60,7 +63,7 @@ Contoh: `ros2 launch traffic_reactive traffic_world.launch.py arrow:=right debug
 
 ### Skenario yang terjadi
 1. Robot start di `y = -0.8`, maju ke utara.
-2. Lampu mulai **MERAH** selama 25 detik → robot berhenti ±2.2 m sebelum gantry (dekat garis stop).
+2. Lampu mulai **MERAH** selama 25 detik → robot berhenti ±2.4 m sebelum gantry (bagian depan robot tepat sebelum garis stop).
 3. Lampu **HIJAU** → robot jalan. Siklus selanjutnya: hijau 10 s → kuning 3 s (robot pelan) → merah 12 s.
 4. ±1.5 m dari dinding persimpangan, robot membaca **panah** → maju 0.45 m → belok 90° (pakai odometri) → jalan di cabang.
 5. Di ujung cabang, `safety_node` mendeteksi dinding < 0.35 m → **EMERGENCY STOP**.
@@ -80,12 +83,14 @@ ros2 topic echo /traffic/state      # hasil persepsi (JSON)
 
 ```mermaid
 flowchart LR
-  subgraph Gazebo
+  subgraph Gazebo Harmonic
+    SPAWN[(/world/traffic_t_junction/create<br>/world/traffic_t_junction/remove)]
+  end
+  subgraph ros_gz_bridge
     CAM[/camera/image_raw/]
     SCAN[/scan/]
     ODOM[/odom/]
     CMD[/cmd_vel/]
-    SPAWN[(/spawn_entity<br>/delete_entity)]
   end
   CAM --> P[perception_node]
   P -- /traffic/state --> B[behavior_node]
@@ -94,7 +99,7 @@ flowchart LR
   SCAN --> S[safety_node]
   S -- /safety/emergency --> B
   B --> CMD
-  L[traffic_light_controller] --> SPAWN
+  L[traffic_light_controller] -- gz-transport --> SPAWN
 ```
 
 | Node | Tugas |
@@ -102,7 +107,8 @@ flowchart LR
 | `perception_node` | HSV threshold merah/hijau/kuning → kontur terbesar; aktif jika luasnya ≥ `light_active_area` (artinya sudah dekat). Panah: threshold putih → bandingkan centroid piksel dengan pusat bounding box (kepala panah lebih berat). Debounce N frame. Publish JSON `/traffic/state` + gambar debug. |
 | `behavior_node` | State machine `DRIVE → STOP → APPROACH_TURN → TURN_LEFT/RIGHT → DRIVE` (+ `SLOW` saat kuning, `EMERGENCY` dari safety). Menjaga arah lurus (heading hold) dan belok tepat 90° pakai `/odom`. |
 | `safety_node` | Jarak minimum sektor depan ±20° dari `/scan`; histeresis 0.35 m / 0.50 m. |
-| `traffic_light_controller` | Timer pengganti warna lampu: spawn model lampu warna baru lalu hapus yang lama. Juga spawn papan panah sesuai argumen `arrow`. |
+| `traffic_light_controller` | Timer pengganti warna lampu: spawn model lampu warna baru lalu hapus yang lama, langsung lewat service Gazebo `/world/<world>/create` & `/remove` (gz-transport, karena `ros_gz_bridge` tidak meneruskan service spawn). Juga spawn papan panah sesuai argumen `arrow`. |
+| `gz_bridge` (`ros_gz_bridge`) | Meneruskan topik Gazebo ↔ ROS 2 dengan nama yang sama: `/clock`, `/cmd_vel`, `/odom`, `/tf`, `/scan`, `/camera/image_raw`, `/camera/camera_info` (`config/bridge.yaml`). |
 
 Logika murni (tanpa ROS) dipisah ke `vision.py` dan `behavior_logic.py` supaya bisa di-unit-test.
 
@@ -124,7 +130,7 @@ stateDiagram-v2
 ```
 
 ### World kustom
-`worlds/traffic_t_junction.world` — jalan lurus 2 m dengan dinding pembatas, gantry lampu lalu lintas di `y = 4`, garis stop, persimpangan T di `y = 7..9` dengan cabang kiri/kanan sepanjang 5 m. Pencahayaan dikunci (tanpa bayangan) dan warna lampu/panah dibuat **emissive** murni agar HSV stabil. Robot `marin_bot` (model sendiri, `models/marin_bot/model.sdf`) memakai kamera 320×240 @15 Hz supaya ringan.
+`worlds/traffic_t_junction.world` — jalan lurus 2 m dengan dinding pembatas, gantry lampu lalu lintas di `y = 4`, garis stop, persimpangan T di `y = 7..9` dengan cabang kiri/kanan sepanjang 5 m. Pencahayaan dikunci (tanpa bayangan) dan warna lampu/panah dibuat **emissive** murni agar HSV stabil. World memuat plugin sistem Harmonic `Physics`, `UserCommands` (spawn/hapus lampu), `SceneBroadcaster`, dan `Sensors` (render ogre2). Robot `marin_bot` (model sendiri, `models/marin_bot/model.sdf`) memakai kamera 320×240 @15 Hz supaya ringan.
 
 ---
 
@@ -135,6 +141,7 @@ FP_Robotik_MarinKitagawa/
 ├── docs/                         # screenshot & aset presentasi
 └── src/traffic_reactive/
     ├── config/params.yaml        # semua tuning (HSV, ambang, kecepatan, durasi lampu)
+    ├── config/bridge.yaml        # topik Gazebo <-> ROS 2 (ros_gz_bridge)
     ├── launch/traffic_world.launch.py
     ├── models/marin_bot/model.sdf
     ├── worlds/traffic_t_junction.world
@@ -169,8 +176,10 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 | Masalah | Solusi |
 |---|---|
 | Gazebo lambat / FPS kamera rendah | `gui:=false`, atau naikkan `process_every_n` di YAML |
-| Gazebo crash di VM | `export LIBGL_ALWAYS_SOFTWARE=1` sebelum launch |
-| `gzserver` masih jalan dari sesi lama | `killall -9 gzserver gzclient` |
+| Gazebo crash di VM | `export LIBGL_ALWAYS_SOFTWARE=1` sebelum launch (lebih lambat) |
+| Gazebo masih jalan dari sesi lama | `pkill -f "gz sim"; pkill -f parameter_bridge` |
+| WSL2 | Butuh WSLg (Windows 11). Kamera & LiDAR memakai GPU lewat `/dev/dxg`; `gui:=false` tetap merender sensor (`--headless-rendering`) |
+| Robot tidak bergerak / kamera kosong | `ros2 topic hz /camera/image_raw` dan `/clock`; kalau kosong, `ros_gz_bridge` atau plugin `Sensors` belum jalan (cek log `gz_bridge`) |
 | Robot tidak berhenti di lampu merah | Cek `/traffic/debug_image`; turunkan `light_active_area` |
 | Robot belok terlalu cepat/lambat | Ubah `arrow_active_area` / `approach_distance` |
 | Error tipe parameter saat start | Nilai double di YAML wajib pakai titik desimal (`6.0`, bukan `6`) |

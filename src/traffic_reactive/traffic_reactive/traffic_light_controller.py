@@ -1,34 +1,34 @@
-"""traffic_light_controller: mengganti warna lampu lalu lintas di Gazebo.
+"""traffic_light_controller: mengganti warna lampu lalu lintas di Gazebo Harmonic.
 
-Cara kerja: model lampu warna baru di-spawn (/spawn_entity), lalu model lama
-dihapus (/delete_entity). Juga men-spawn papan panah di persimpangan T sesuai
-parameter `arrow_direction` (left/right) supaya skenario bisa diganti tanpa
-mengedit world.
+Cara kerja: model lampu warna baru di-spawn lewat service Gazebo
+/world/<world_name>/create, lalu model lama dihapus lewat /world/<world_name>/remove
+(keduanya disediakan plugin UserCommands di world). Service ini dipanggil langsung
+dengan gz-transport (Python), karena ros_gz_bridge tidak meneruskan service spawn.
+Node ini juga men-spawn papan panah di persimpangan T sesuai parameter
+`arrow_direction` (left/right) supaya skenario bisa diganti tanpa mengedit world.
 
 Publish   : /traffic_light/color (std_msgs/String) -> warna aktual (ground truth)
 Subscribe : /traffic_light/set   (std_msgs/String) -> paksa warna saat demo:
             RED / GREEN / YELLOW, atau AUTO untuk kembali ke siklus timer.
 """
 import rclpy
-from gazebo_msgs.srv import DeleteEntity, SpawnEntity
-from geometry_msgs.msg import Pose
+from gz.msgs10.boolean_pb2 import Boolean
+from gz.msgs10.entity_factory_pb2 import EntityFactory
+from gz.msgs10.entity_pb2 import Entity
+from gz.transport13 import Node as GzNode
 from rclpy.node import Node
 from std_msgs.msg import String
 
 from traffic_reactive.scene_models import LAMP_RGB, arrow_sdf, lamp_sdf
 
-
-def make_pose(x, y, z) -> Pose:
-    p = Pose()
-    p.position.x, p.position.y, p.position.z = float(x), float(y), float(z)
-    p.orientation.w = 1.0
-    return p
+SERVICE_TIMEOUT_MS = 2000
 
 
 class TrafficLightController(Node):
     def __init__(self):
         super().__init__('traffic_light_controller')
         p = self.declare_parameter
+        p('world_name', 'traffic_t_junction')
         p('lamp_xyz', [0.0, 3.925, 0.65])
         p('sequence', ['RED', 'GREEN', 'YELLOW'])
         p('durations', [12.0, 10.0, 3.0])   # detik, sesuai urutan `sequence`
@@ -38,6 +38,9 @@ class TrafficLightController(Node):
         p('spawn_arrow', True)
 
         gp = self.get_parameter
+        world = str(gp('world_name').value)
+        self.create_srv = f'/world/{world}/create'
+        self.remove_srv = f'/world/{world}/remove'
         self.lamp_xyz = list(gp('lamp_xyz').value)
         self.sequence = [c.upper() for c in gp('sequence').value]
         self.durations = [float(d) for d in gp('durations').value]
@@ -51,8 +54,7 @@ class TrafficLightController(Node):
         self.arrow_xyz = list(gp('arrow_xyz').value)
         self.spawn_arrow = bool(gp('spawn_arrow').value)
 
-        self.spawn_cli = self.create_client(SpawnEntity, '/spawn_entity')
-        self.delete_cli = self.create_client(DeleteEntity, '/delete_entity')
+        self.gz = GzNode()
         self.color_pub = self.create_publisher(String, '/traffic_light/color', 10)
         self.create_subscription(String, '/traffic_light/set', self.on_set, 10)
 
@@ -64,27 +66,28 @@ class TrafficLightController(Node):
         self.current_color = None
         self.current_name = None
         self.counter = 0
-        self.busy = False
-        self.pending_color = None
 
         self.create_timer(0.2, self.on_timer)
-        self.get_logger().info('Menunggu service /spawn_entity dari Gazebo...')
+        self.get_logger().info(f'Menunggu service {self.create_srv} dari Gazebo...')
 
     # ------------------------------------------------------------------ timer
     def now_s(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
 
+    def gazebo_ready(self) -> bool:
+        services = self.gz.service_list()
+        return self.create_srv in services and self.remove_srv in services
+
     def on_timer(self):
         if not self.ready:
-            if not (self.spawn_cli.service_is_ready() and self.delete_cli.service_is_ready()):
+            if not self.gazebo_ready():
                 return
             self.ready = True
             self.get_logger().info('Gazebo siap. Spawn lampu & papan panah.')
             if self.spawn_arrow:
-                self.spawn('arrow_sign', arrow_sdf('arrow_sign', self.arrow_dir),
-                           self.arrow_xyz, None)
+                self.spawn('arrow_sign', arrow_sdf('arrow_sign', self.arrow_dir), self.arrow_xyz)
             self.phase_start = self.now_s()
-            self.request_color(self.sequence[0])
+            self.set_color(self.sequence[0])
             return
 
         if self.current_color:
@@ -94,7 +97,7 @@ class TrafficLightController(Node):
             self.index = (self.index + 1) % len(self.sequence)
             self.phase_start = self.now_s()
             self.phase_len = self.durations[self.index]
-            self.request_color(self.sequence[self.index])
+            self.set_color(self.sequence[self.index])
 
     def on_set(self, msg: String):
         cmd = msg.data.strip().upper()
@@ -105,56 +108,48 @@ class TrafficLightController(Node):
         elif cmd in LAMP_RGB:
             self.auto = False
             self.get_logger().info(f'Mode MANUAL: {cmd}')
-            self.request_color(cmd)
+            if self.ready:
+                self.set_color(cmd)
         else:
             self.get_logger().warn(f'Perintah tidak dikenal: {msg.data}')
 
-    # -------------------------------------------------------- spawn / delete
-    def request_color(self, color: str):
-        if self.busy:
-            self.pending_color = color
-            return
+    # -------------------------------------------------------- spawn / remove
+    def set_color(self, color: str):
+        """Spawn lampu warna baru dulu, baru hapus yang lama (supaya tidak berkedip)."""
         if color == self.current_color:
             return
-        self.busy = True
         self.counter += 1
         name = f'traffic_lamp_{self.counter}'
-        old = self.current_name
         self.get_logger().info(f'Lampu -> {color}')
+        if not self.spawn(name, lamp_sdf(name, color), self.lamp_xyz):
+            return
+        old, self.current_color, self.current_name = self.current_name, color, name
+        if old:
+            self.remove(old)
 
-        def after_spawn(ok):
-            if ok:
-                self.current_color, self.current_name = color, name
-                if old:
-                    self.delete(old)
-            self.busy = False
-            if self.pending_color and self.pending_color != self.current_color:
-                nxt, self.pending_color = self.pending_color, None
-                self.request_color(nxt)
-
-        self.spawn(name, lamp_sdf(name, color), self.lamp_xyz, after_spawn)
-
-    def spawn(self, name, xml, xyz, done_cb):
-        req = SpawnEntity.Request()
+    def spawn(self, name: str, xml: str, xyz) -> bool:
+        req = EntityFactory()
         req.name = name
-        req.xml = xml
-        req.initial_pose = make_pose(*xyz)
-        req.reference_frame = 'world'
-        fut = self.spawn_cli.call_async(req)
+        req.sdf = xml
+        req.allow_renaming = False
+        req.pose.position.x, req.pose.position.y, req.pose.position.z = map(float, xyz)
+        req.pose.orientation.w = 1.0
+        ok, rep = self.gz.request(self.create_srv, req, EntityFactory, Boolean,
+                                  SERVICE_TIMEOUT_MS)
+        if not (ok and rep.data):
+            self.get_logger().error(f'Gagal spawn {name} lewat {self.create_srv}')
+            return False
+        return True
 
-        def _done(f):
-            res = f.result()
-            ok = res is not None and res.success
-            if not ok:
-                self.get_logger().error(f'Gagal spawn {name}: {getattr(res, "status_message", "?")}')
-            if done_cb:
-                done_cb(ok)
-        fut.add_done_callback(_done)
-
-    def delete(self, name):
-        req = DeleteEntity.Request()
+    def remove(self, name: str) -> bool:
+        req = Entity()
         req.name = name
-        self.delete_cli.call_async(req)
+        req.type = Entity.MODEL
+        ok, rep = self.gz.request(self.remove_srv, req, Entity, Boolean, SERVICE_TIMEOUT_MS)
+        if not (ok and rep.data):
+            self.get_logger().warn(f'Gagal menghapus {name} lewat {self.remove_srv}')
+            return False
+        return True
 
 
 def main(args=None):
