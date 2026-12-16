@@ -185,10 +185,14 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 | Error tipe parameter saat start | Nilai double di YAML wajib pakai titik desimal (`6.0`, bukan `6`) |
 
 ## 9. Screenshot
-Simpan screenshot di `docs/` lalu tautkan di sini:
-- `docs/gazebo_world.png` — tampilan world
-- `docs/debug_red.png` — deteksi lampu merah
-- `docs/debug_arrow.png` — deteksi panah
+Diambil dari run nyata (`arrow:=left`, Gazebo Harmonic). Gambar debug adalah `/traffic/debug_image` (320×240, diperbesar 2×).
+
+| | |
+|---|---|
+| ![World: robot berhenti di garis stop saat lampu merah](docs/gazebo_world.png) | ![Robot sudah belok kiri sesuai panah](docs/gazebo_turn.png) |
+| `docs/gazebo_world.png` — world; robot berhenti tepat sebelum garis stop karena lampu **merah** | `docs/gazebo_turn.png` — setelah membaca panah, robot belok kiri dan masuk cabang kiri |
+| ![Debug: lampu merah terdeteksi](docs/debug_red.png) | ![Debug: panah kiri terdeteksi](docs/debug_arrow.png) |
+| `docs/debug_red.png` — kamera robot: lampu **RED** terdeteksi (luas blob 440 ≥ `light_active_area`) → state `STOP` | `docs/debug_arrow.png` — panah **LEFT** terdeteksi (centroid condong ke kiri, offset −0.18) → state `APPROACH_TURN` |
 
 ## 10. Pembagian kerja (6 anggota)
 | Anggota | Bagian |
