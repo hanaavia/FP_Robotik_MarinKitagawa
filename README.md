@@ -188,17 +188,7 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 - **Rem darurat** LiDAR dengan histeresis.
 - Unit test tanpa ROS untuk logika inti.
 
-## 8. Troubleshooting
-| Masalah | Solusi |
-|---|---|
-| Gazebo lambat / FPS kamera rendah | `gui:=false`, atau naikkan `process_every_n` di YAML |
-| Gazebo crash di VM | `export LIBGL_ALWAYS_SOFTWARE=1` sebelum launch |
-| `gzserver` masih jalan dari sesi lama | `killall -9 gzserver gzclient` |
-| Robot tidak berhenti di lampu merah | Cek `/traffic/debug_image`; turunkan `light_active_area` |
-| Robot belok terlalu cepat/lambat | Ubah `arrow_active_area` / `approach_distance` |
-| Error tipe parameter saat start | Nilai double di YAML wajib pakai titik desimal (`6.0`, bukan `6`) |
-
-## 9. Screenshot
+## 8. Screenshot
 
 ### World dan build
 ![World Gazebo](docs/gazebo_world.png)
@@ -224,7 +214,7 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 ### Lampu kuning (paksa manual)
 ![Log lampu kuning](docs/log_yellow.png)
 
-## 10. Pembagian kerja (6 anggota)
+## 9. Pembagian kerja (6 anggota)
 | Anggota | Bagian |
 |---|---|
 | Acquirel Kriswanto | Kerangka package (`package.xml`, `setup.py`, `setup.cfg`) + `launch/traffic_world.launch.py` |
@@ -233,6 +223,4 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 | Reza Afzaal Faizullah Taqy | `vision.py` + `perception_node.py` + `test/test_vision.py` (tuning HSV) |
 | Afsal Murtaza | `behavior_logic.py` + `behavior_node.py` + `safety_node.py` + `test/test_behavior.py` |
 | Adriel Mahira Dharma | `config/params.yaml`, README, screenshot `docs/`, slide (≤10 slide) |
-- Pastikan `colcon build` sukses sebelum push.
-- Jangan pernah `git push --force`. Kalau konflik, hubungi pemilik file.
-- Folder `build/`, `install/`, `log/` tidak di-commit (sudah ada di `.gitignore`).
+
