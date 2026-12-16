@@ -12,7 +12,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
 
-
+# memeriksa semua sinar LiDAR, membuang yang tidak valid, lalu mencari jarak terdekat hanya di sektor depan ±20 derajat
 def front_min_distance(scan: LaserScan, half_angle: float) -> float:
     best = math.inf
     for i, r in enumerate(scan.ranges):
@@ -26,6 +26,7 @@ def front_min_distance(scan: LaserScan, half_angle: float) -> float:
 
 
 class SafetyNode(Node):
+    # menyiapkan parameter, subscribe /scan, publish /safety/emergency
     def __init__(self):
         super().__init__('safety_node')
         self.declare_parameter('front_angle_deg', 20.0)
@@ -40,12 +41,13 @@ class SafetyNode(Node):
         self.create_subscription(LaserScan, '/scan', self.on_scan, qos_profile_sensor_data)
         self.get_logger().info(f'safety_node siap (stop < {self.stop_d:.2f} m).')
 
+    # jarak < 0.35 m → rem aktif
     def on_scan(self, scan: LaserScan):
         d = front_min_distance(scan, self.half_angle)
-        if not self.emergency and d < self.stop_d:
+        if not self.emergency and d < self.stop_d:                                  # jarak < 0.35 m → rem aktif
             self.emergency = True
             self.get_logger().warn(f'REM DARURAT! halangan {d:.2f} m di depan')
-        elif self.emergency and d > self.clear_d:
+        elif self.emergency and d > self.clear_d:                                   # rem baru dilepas kalau jarak > 0.50 m
             self.emergency = False
             self.get_logger().info('Jalur aman kembali.')
         self.pub.publish(Bool(data=self.emergency))
