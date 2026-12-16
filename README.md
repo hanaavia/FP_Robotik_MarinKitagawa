@@ -139,6 +139,7 @@ stateDiagram-v2
 FP_Robotik_MarinKitagawa/
 ├── README.md
 ├── docs/                         # screenshot & aset presentasi
+├── tools/docs_media/             # script pembuat screenshot & video demo
 └── src/traffic_reactive/
     ├── config/params.yaml        # semua tuning (HSV, ambang, kecepatan, durasi lampu)
     ├── config/bridge.yaml        # topik Gazebo <-> ROS 2 (ros_gz_bridge)
@@ -187,7 +188,7 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 ## 9. Screenshot & video demo
 **Video demo (2:51):** [`docs/demo.mp4`](docs/demo.mp4) — run nyata kedua skenario (`arrow:=left` lalu `arrow:=right`): kamera world + kamera robot (`/traffic/debug_image`) + state machine. Waktu tunggu di lampu merah dipercepat 4× (ada penanda "4x"); sisanya real-time (sim time).
 
-Diambil dari run nyata (`arrow:=left`, Gazebo Harmonic). Gambar debug adalah `/traffic/debug_image` (320×240, diperbesar 2×).
+Diambil dari run nyata (`arrow:=left`, Gazebo Harmonic); bisa dibuat ulang dengan script di [`tools/docs_media/`](tools/docs_media/README.md). Gambar debug adalah `/traffic/debug_image` (320×240, diperbesar 2×).
 
 | | |
 |---|---|
