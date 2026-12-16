@@ -30,6 +30,29 @@ sudo apt install -y ros-humble-gazebo-ros-pkgs ros-humble-rqt-image-view \
                     python3-opencv python3-numpy python3-colcon-common-extensions python3-rosdep
 ```
 
+### Jika memakai Ubuntu 24.04 / ROS 2 Jazzy
+
+Gazebo Classic 11 tidak tersedia untuk Jazzy, sehingga package ini perlu dijalankan di lingkungan Ubuntu 22.04 + Humble. Cara termudah tanpa mengganti OS adalah memakai Distrobox:
+
+```bash
+sudo apt install -y podman distrobox
+distrobox create -n humble -i ubuntu:22.04
+distrobox enter humble
+```
+
+Di dalam container, pasang ROS 2 Humble sesuai [panduan resmi](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html), lalu:
+
+```bash
+sudo apt install -y --no-install-recommends ros-humble-ros-base ros-humble-gazebo-ros-pkgs \
+  ros-humble-rqt-image-view python3-opencv python3-colcon-common-extensions
+sudo apt clean
+```
+
+Catatan:
+- Siapkan ruang disk kosong minimal ±6 GB, karena Gazebo Classic menarik banyak dependensi.
+- Perintah `distrobox` hanya bisa dijalankan dari host, bukan dari dalam container.
+- Lakukan `colcon build` di dalam container. Folder `build/` dan `install/` hasil Humble tidak bisa dipakai dari Jazzy.
+
 ## 2. Build
 
 ```bash
@@ -60,9 +83,9 @@ Contoh: `ros2 launch traffic_reactive traffic_world.launch.py arrow:=right debug
 
 ### Skenario yang terjadi
 1. Robot start di `y = -0.8`, maju ke utara.
-2. Lampu mulai **MERAH** selama 25 detik → robot berhenti ±2.2 m sebelum gantry (dekat garis stop).
+2. Lampu mulai **MERAH** selama 25 detik → robot berhenti ±2.5 m sebelum gantry (tepat di garis stop).
 3. Lampu **HIJAU** → robot jalan. Siklus selanjutnya: hijau 10 s → kuning 3 s (robot pelan) → merah 12 s.
-4. ±1.5 m dari dinding persimpangan, robot membaca **panah** → maju 0.45 m → belok 90° (pakai odometri) → jalan di cabang.
+4. ±1.4 m dari dinding persimpangan, robot membaca **panah** → maju 0.45 m → belok 90° (pakai odometri) → jalan di cabang.
 5. Di ujung cabang, `safety_node` mendeteksi dinding < 0.35 m → **EMERGENCY STOP**.
 
 ### Kontrol manual saat demo (terminal lain)
