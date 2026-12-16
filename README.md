@@ -199,10 +199,30 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 | Error tipe parameter saat start | Nilai double di YAML wajib pakai titik desimal (`6.0`, bukan `6`) |
 
 ## 9. Screenshot
-Simpan screenshot di `docs/` lalu tautkan di sini:
-- `docs/gazebo_world.png` — tampilan world
-- `docs/debug_red.png` — deteksi lampu merah
-- `docs/debug_arrow.png` — deteksi panah
+
+### World dan build
+![World Gazebo](docs/gazebo_world.png)
+![colcon build](docs/colcon_build.png)
+
+### Lampu lalu lintas
+| Merah | Hijau | Kuning |
+|---|---|---|
+| ![Merah](docs/debug_red.png) | ![Hijau](docs/debug_green.png) | ![Kuning](docs/debug_yellow.png) |
+
+### Panah kiri (`arrow:=left`)
+![Deteksi panah kiri](docs/debug_arrow.png)
+![Panah kiri aktif](docs/arrow_left_active.png)
+![Setelah belok kiri](docs/turn_left.png)
+![Log panah kiri](docs/log_arrow_left.png)
+
+### Panah kanan (`arrow:=right`)
+![Deteksi mentah vs aktif](docs/arrow_right_raw_vs_active.png)
+![Setelah belok kanan](docs/turn_right.png)
+![Rem darurat](docs/emergency_stop.png)
+![Log panah kanan](docs/log_arrow_right.png)
+
+### Lampu kuning (paksa manual)
+![Log lampu kuning](docs/log_yellow.png)
 
 ## 10. Pembagian kerja (6 anggota)
 | Anggota | Bagian |
