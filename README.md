@@ -184,7 +184,9 @@ Test mencakup deteksi warna lampu, arah panah (dirender dari SDF yang sama denga
 | Robot belok terlalu cepat/lambat | Ubah `arrow_active_area` / `approach_distance` |
 | Error tipe parameter saat start | Nilai double di YAML wajib pakai titik desimal (`6.0`, bukan `6`) |
 
-## 9. Screenshot
+## 9. Screenshot & video demo
+**Video demo (2:51):** [`docs/demo.mp4`](docs/demo.mp4) — run nyata kedua skenario (`arrow:=left` lalu `arrow:=right`): kamera world + kamera robot (`/traffic/debug_image`) + state machine. Waktu tunggu di lampu merah dipercepat 4× (ada penanda "4x"); sisanya real-time (sim time).
+
 Diambil dari run nyata (`arrow:=left`, Gazebo Harmonic). Gambar debug adalah `/traffic/debug_image` (320×240, diperbesar 2×).
 
 | | |
