@@ -5,6 +5,7 @@
 # Publish   : /cmd_vel           (geometry_msgs/Twist)
 #             /behavior/state    (std_msgs/String)    -> state saat ini, untuk debug/demo
 
+# pembungkus ROS 2 untuk otak tadi, tidak ada logika keputusan baru di sini
 import json
 import math
 
@@ -17,12 +18,13 @@ from std_msgs.msg import Bool, String
 from traffic_reactive.behavior_logic import (BehaviorConfig, Perception,
                                              TrafficStateMachine)
 
-
+# mengubah orientasi dari odometri (quaternion) jadi sudut hadap (yaw)
 def yaw_from_quaternion(q) -> float:
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
 class BehaviorNode(Node):
+    # deklarasi parameter, membuat publisher, subscriber, dan timer 20 Hz
     def __init__(self):
         super().__init__('behavior_node')
         defaults = BehaviorConfig()
@@ -55,9 +57,11 @@ class BehaviorNode(Node):
         self.create_timer(1.0 / rate, self.on_timer)
         self.get_logger().info('behavior_node siap.')
 
+    # waktu sekarang dalam detik
     def now_s(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
 
+    # membaca JSON dari kamera, mengambil light dan arrow
     def on_traffic(self, msg: String):
         try:
             d = json.loads(msg.data)
@@ -67,18 +71,22 @@ class BehaviorNode(Node):
         self.perception = Perception(light=d.get('light', 'NONE'), arrow=d.get('arrow', 'NONE'))
         self.perc_time = self.now_s()
 
+    # menyimpan posisi x, y, yaw
     def on_odom(self, msg: Odometry):
         p = msg.pose.pose
         self.pose = (p.position.x, p.position.y, yaw_from_quaternion(p.orientation))
 
+    # menyimpan status rem darurat
     def on_emergency(self, msg: Bool):
         self.emergency = bool(msg.data)
         self.emg_time = self.now_s()
 
+    # memanggil sm.step(), mengirim hasilnya ke /cmd_vel, dan mencatat perubahan state
     def on_timer(self):
         now = self.now_s()
         perc = self.perception
         if perc is not None and self.perc_time is not None and now - self.perc_time > self.perc_timeout:
+            # kalau data kamera lebih tua dari 1 detik
             perc = Perception()          # data basi -> kita anggap tidak melihat apa-apa
         emergency = self.emergency and self.emg_time is not None and \
             now - self.emg_time <= self.emg_timeout
@@ -95,21 +103,22 @@ class BehaviorNode(Node):
             self.last_state = self.sm.state
         self.state_pub.publish(String(data=self.sm.state))
 
+    # mengirim kecepatan nol saat program dimatikan
     def stop_robot(self):
         self.cmd_pub.publish(Twist())
 
-
+# nyalakan node
 def main(args=None):
     rclpy.init(args=args)
     node = BehaviorNode()
     try:
-        rclpy.spin(node)
+        rclpy.spin(node)        # menjaganya tetap berjalan (rclpy.spin)
     except KeyboardInterrupt:
         pass
     finally:
         try:
             node.stop_robot()
-        except Exception:  # noqa: BLE001 - context bisa sudah mati saat shutdown
+        except Exception:       # noqa: BLE001 - context bisa sudah mati saat shutdown
             pass
         node.destroy_node()
         if rclpy.ok():
