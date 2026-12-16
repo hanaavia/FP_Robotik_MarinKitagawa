@@ -22,7 +22,7 @@ Package: `traffic_reactive` (ament_python) · Target: **ROS 2 Humble + Gazebo Cl
 
 ## 1. Dependensi
 
-Ubuntu 22.04 + ROS 2 Humble sudah terpasang ([panduan resmi](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html)). Lalu:
+Ubuntu 22.04 + ROS 2 Humble sudah terpasang [panduan resmi](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html). Lalu:
 
 ```bash
 sudo apt update
@@ -40,7 +40,7 @@ distrobox create -n humble -i ubuntu:22.04
 distrobox enter humble
 ```
 
-Di dalam container, pasang ROS 2 Humble sesuai [panduan resmi](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html), lalu:
+Di dalam container, pasang ROS 2 Humble sesuai [panduan resmi](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html), lalu:
 
 ```bash
 sudo apt install -y --no-install-recommends ros-humble-ros-base ros-humble-gazebo-ros-pkgs \
